@@ -123,11 +123,42 @@ namespace FactoorSharp.FacturXDocumentationRenderer
                     WriteIndented = true
                 }));
 
+
+            // ZUGFeRD 2.6
+            string zugferd26ExcelPath = @"E:\develop\FactoorSharp-software\documentation\zugferd260de\Dokumentation\1_FACTUR-X 1.10.0 - EN FR.xlsx";
+            string zugferd26XsdPath = @"E:\develop\FactoorSharp-software\documentation\zugferd260de\Schema\4_Factur-X_1.10.0_EXTENDED\Factur-X_1.10.0_EXTENDED.xsd";
+
+
+            List<Element> zugferd26RootElements = await FacturXParser.ParseAsync(zugferd26XsdPath, zugferd26ExcelPath);
+            int zugferd26id = 1;
+            foreach (var rootElement in zugferd26RootElements)
+            {
+                rootElement.Traverse(element => element.Children, element =>
+                {
+                    if (!String.IsNullOrWhiteSpace(element.Id))
+                    {
+                        element.AdditionalData.Add("Id", element.Id.ToLower());
+                    }
+                    else
+                    {
+                        element.AdditionalData.Add("Id", $"elem-{zugferd26id}");
+                    }
+                    zugferd26id++;
+                });
+            }
+
+            await System.IO.File.WriteAllTextAsync(
+                "zugferd_2.6.json",
+                System.Text.Json.JsonSerializer.Serialize(zugferd26RootElements, new JsonSerializerOptions()
+                {
+                    WriteIndented = true
+                }));
+
             // render treeview
-            string treeviewData = TreeviewCreator.CreateTreeview(zugferd25RootElements);
+            string treeviewData = TreeviewCreator.CreateTreeview(zugferd26RootElements);
 
             // render element information
-            Dictionary<string, ElementDetailDTO> dtoMap = ElementDTOConverter.Convert(zugferd25RootElements);            
+            Dictionary<string, ElementDetailDTO> dtoMap = ElementDTOConverter.Convert(zugferd26RootElements);
             var json = JsonSerializer.Serialize(
                     dtoMap,
                     _Options);
@@ -143,13 +174,13 @@ namespace FactoorSharp.FacturXDocumentationRenderer
 
             // Build final treeview HTML
             string treeviewHtml = baseTemplate
-                .Replace("{{TITLE}}", "FacturX 1.0.8")
+                .Replace("{{TITLE}}", "Factur-X 1.10.0")
                 .Replace("{{BODY_CONTENT}}", treeviewBody);
 
             System.IO.File.WriteAllText("index.html", treeviewHtml, Encoding.UTF8);
 
             // render BT list
-            string btListHtml = BTListGenerator.CreateBTList(rootElements, baseTemplate);
+            string btListHtml = BTListGenerator.CreateBTList(zugferd26RootElements, baseTemplate);
             System.IO.File.WriteAllText("bt-elements.html", btListHtml, Encoding.UTF8);
 
             // render BT/profile availability as Markdown (for use as a Claude Code skill)
@@ -158,6 +189,9 @@ namespace FactoorSharp.FacturXDocumentationRenderer
 
             string btMarkdown25 = BTMarkdownGenerator.CreateBTMarkdown(zugferd25RootElements, "Factur-X 1.09 (ZUGFeRD 2.5)");
             System.IO.File.WriteAllText("bt-elements_2.5.md", btMarkdown25, Encoding.UTF8);
+
+            string btMarkdown26 = BTMarkdownGenerator.CreateBTMarkdown(zugferd26RootElements, "Factur-X 1.10.0 (ZUGFeRD 2.6)");
+            System.IO.File.WriteAllText("bt-elements_2.6.md", btMarkdown26, Encoding.UTF8);
         } // !RunAsync()
     }
 }
